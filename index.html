@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOIDWAKE — Into the Unknown</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23040a14'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='7' fill='none' stroke='%238fe9ff' stroke-width='3' transform='rotate(-20 32 32)'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ffd28a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- ================= FLIGHT HUD ================= -->
+  <div id="hud" class="hidden">
+    <div id="labels"></div>
+    <svg id="joy" width="100%" height="100%"><line id="joyline" x1="0" y1="0" x2="0" y2="0" /><circle id="joydot" r="3" /></svg>
+    <div id="reticle">
+      <svg viewBox="-50 -50 100 100" width="90" height="90">
+        <circle r="22" class="ret-ring" />
+        <path d="M-34 0 L-26 0 M26 0 L34 0 M0 -34 L0 -26 M0 26 L0 34" class="ret-tick" />
+        <circle r="1.6" class="ret-dot" />
+      </svg>
+    </div>
+    <div id="offarrow"><svg viewBox="-10 -10 20 20" width="28" height="28"><path d="M-6 -7 L8 0 L-6 7 L-2 0 Z" /></svg></div>
+
+    <div id="tl" class="panel">
+      <div class="sys-name" id="h-sys">—</div>
+      <div class="sys-sub" id="h-star">—</div>
+      <div class="sys-sub dim" id="h-gal">—</div>
+    </div>
+
+    <div id="objective"><span class="obj-k">THE HUM</span> <span id="h-obj">—</span></div>
+
+    <div id="tr" class="panel">
+      <div class="stat-row"><span class="k">DATA</span><span class="v" id="h-data">0</span></div>
+      <div class="bar-row"><span class="k">FUEL</span><div class="bar"><div class="fill fuel" id="h-fuel"></div></div><span class="v sm" id="h-fuelv">100</span></div>
+      <div class="bar-row"><span class="k">HULL</span><div class="bar"><div class="fill hull" id="h-hull"></div></div><span class="v sm" id="h-hullv">100</span></div>
+      <div class="bar-row"><span class="k">HEAT</span><div class="bar"><div class="fill heat" id="h-heat"></div></div><span class="v sm" id="h-heatv">0</span></div>
+      <div class="stat-row dim"><span class="k">JUMP RANGE</span><span class="v" id="h-range">0 ly</span></div>
+    </div>
+
+    <div id="bottom">
+      <div id="h-mode">MANUAL</div>
+      <div id="h-speed">0 km/s</div>
+      <div class="throttle"><div id="h-thr"></div><div class="thr-marks"></div></div>
+      <div id="h-limit" class="dim">—</div>
+    </div>
+
+    <div id="target" class="panel hidden">
+      <div class="t-head">TARGET</div>
+      <div class="t-name" id="t-name">—</div>
+      <div class="t-type" id="t-type">—</div>
+      <div class="t-row"><span>DIST</span><span id="t-dist">—</span></div>
+      <div class="t-row" id="t-scanrow"><span>SCAN</span><span id="t-scan">—</span></div>
+      <div id="scanbar"><div id="scanfill"></div></div>
+      <div class="t-keys"><kbd>G</kbd> autopilot &nbsp; <kbd>F</kbd> hold to scan</div>
+    </div>
+
+    <div id="charge" class="hidden"><div class="c-t">FRAME SHIFT DRIVE CHARGING</div><div class="c-n" id="charge-n">3.0</div><div class="c-d" id="charge-d">—</div></div>
+    <div id="warning" class="hidden"></div>
+    <div id="toasts"></div>
+    <div id="hints">
+      <div><kbd>Mouse</kbd> steer · <kbd>W</kbd><kbd>S</kbd> throttle · <kbd>A</kbd><kbd>D</kbd> roll · <kbd>Shift</kbd> boost</div>
+      <div><kbd>T</kbd> target · <kbd>Tab</kbd> cycle · <kbd>G</kbd> autopilot · <kbd>F</kbd> scan · <kbd>M</kbd> galaxy map · <kbd>J</kbd> jump</div>
+      <div><kbd>C</kbd> codex · <kbd>U</kbd> upgrades · <kbd>V</kbd> view · <kbd>P</kbd> photo · <kbd>H</kbd> help · <kbd>Esc</kbd> menu</div>
+    </div>
+  </div>
+
+  <!-- ================= GALAXY MAP ================= -->
+  <div id="map-layer" class="hidden">
+    <div id="map-labels"></div>
+    <div id="map-top">
+      <div class="m-title" id="m-gal">GALAXY</div>
+      <div class="m-sub" id="m-galsub">—</div>
+    </div>
+    <div id="map-panel" class="panel">
+      <div class="mp-head">DESTINATION</div>
+      <div id="mp-none" class="dim">Click a star to select it.<br/>Drag to rotate · right-drag to pan · wheel to zoom · double-click to focus.</div>
+      <div id="mp-info" class="hidden">
+        <div class="mp-name" id="mp-name">—</div>
+        <div class="mp-class" id="mp-class">—</div>
+        <div class="t-row"><span>DISTANCE</span><span id="mp-dist">—</span></div>
+        <div class="t-row"><span>FUEL COST</span><span id="mp-cost">—</span></div>
+        <div class="t-row"><span>STATUS</span><span id="mp-status">—</span></div>
+        <div class="t-row"><span>TO CORE</span><span id="mp-core">—</span></div>
+        <div class="mp-btns">
+          <button id="mp-jump" class="btn primary">ENGAGE JUMP <kbd>J</kbd></button>
+          <button id="mp-route" class="btn">PLOT ROUTE</button>
+        </div>
+        <div id="mp-msg" class="dim"></div>
+      </div>
+      <div class="mp-sep"></div>
+      <div class="mp-btns">
+        <button id="mp-core-btn" class="btn">ROUTE TO CORE</button>
+        <button id="mp-near" class="btn">NEAREST UNVISITED</button>
+        <button id="mp-home" class="btn">CENTER ON SHIP</button>
+      </div>
+      <div class="mp-route-info dim" id="mp-routeinfo"></div>
+      <div class="mp-legend">
+        <span><i style="background:#58ffd8"></i>visited</span>
+        <span><i style="background:#ff5cff"></i>beacon waypoint</span>
+        <span><i style="background:#ffd34d"></i>route</span>
+        <span><i style="background:#ff9a4a"></i>core</span>
+      </div>
+      <button id="mp-close" class="btn ghost">CLOSE MAP <kbd>M</kbd></button>
+    </div>
+  </div>
+
+  <!-- ================= OVERLAYS ================= -->
+  <div id="discovery" class="card hidden"></div>
+  <div id="fragment" class="hidden">
+    <div class="fr-inner">
+      <div class="fr-k">PRECURSOR FRAGMENT DECODED</div>
+      <div class="fr-title" id="fr-title">—</div>
+      <div class="fr-text" id="fr-text">—</div>
+      <button class="btn" id="fr-close">CONTINUE</button>
+    </div>
+  </div>
+  <div id="cine" class="hidden"><div class="cine-k" id="cine-k">ARRIVED</div><div class="cine-name" id="cine-name">—</div><div class="cine-sub" id="cine-sub">—</div></div>
+  <div id="modal" class="hidden"><div class="modal-box panel" id="modal-box"></div></div>
+  <div id="photo-hint" class="hidden">PHOTO MODE — drag to orbit · wheel to zoom · <kbd>P</kbd> to exit</div>
+  <div id="fade"></div>
+
+  <!-- ================= TITLE ================= -->
+  <div id="title">
+    <div class="title-inner">
+      <div class="title-k">AN ENDLESS PROCEDURAL UNIVERSE</div>
+      <h1 class="title-logo">VOIDWAKE</h1>
+      <div class="title-sub">Follow the Hum. Experience the unknown.</div>
+      <div class="title-menu">
+        <button class="btn primary big hidden" id="btn-continue">CONTINUE JOURNEY</button>
+        <button class="btn big" id="btn-new">NEW JOURNEY</button>
+        <div class="seed-row"><span>UNIVERSE SEED</span><input id="seed-input" maxlength="24" spellcheck="false" /><button class="btn sm" id="btn-dice" title="Random seed">⟳</button></div>
+      </div>
+      <div class="title-foot">Best with headphones · Mouse + keyboard · <span id="title-gpu"></span></div>
+    </div>
+    <div id="loading" class="hidden">GENERATING GALAXY…</div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
